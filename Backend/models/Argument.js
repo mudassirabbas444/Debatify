@@ -56,7 +56,7 @@ const argumentSchema = new mongoose.Schema({
     }],
     aiModel: {
       type: String,
-      default: null // for AI-generated arguments
+      default: null
     }
   },
   status: {
@@ -68,14 +68,12 @@ const argumentSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes for better query performance
 argumentSchema.index({ debate: 1, side: 1 });
 argumentSchema.index({ debate: 1, votes: -1 });
 argumentSchema.index({ author: 1 });
 argumentSchema.index({ isAIGenerated: 1 });
 argumentSchema.index({ 'voters.user': 1 });
 
-// Pre-save middleware to update debate stats
 argumentSchema.pre('save', async function(next) {
   if (this.isNew) {
     const Debate = mongoose.model('Debate');
@@ -93,19 +91,15 @@ argumentSchema.pre('save', async function(next) {
   next();
 });
 
-// Method to add vote
 argumentSchema.methods.addVote = async function(userId) {
-  // Check if user already voted
   const existingVote = this.voters.find(vote => vote.user.toString() === userId.toString());
   if (existingVote) {
     throw new Error('User has already voted on this argument');
   }
   
-  // Add vote
   this.voters.push({ user: userId });
   this.votes += 1;
   
-  // Update debate total votes
   const Debate = mongoose.model('Debate');
   const debate = await Debate.findById(this.debate);
   if (debate) {
@@ -116,18 +110,15 @@ argumentSchema.methods.addVote = async function(userId) {
   return this.save();
 };
 
-// Method to remove vote
 argumentSchema.methods.removeVote = async function(userId) {
   const voteIndex = this.voters.findIndex(vote => vote.user.toString() === userId.toString());
   if (voteIndex === -1) {
     throw new Error('User has not voted on this argument');
   }
   
-  // Remove vote
   this.voters.splice(voteIndex, 1);
   this.votes -= 1;
   
-  // Update debate total votes
   const Debate = mongoose.model('Debate');
   const debate = await Debate.findById(this.debate);
   if (debate) {
@@ -138,17 +129,14 @@ argumentSchema.methods.removeVote = async function(userId) {
   return this.save();
 };
 
-// Method to check if user has voted
 argumentSchema.methods.hasUserVoted = function(userId) {
   return this.voters.some(vote => vote.user.toString() === userId.toString());
 };
 
-// Method to get vote count
 argumentSchema.methods.getVoteCount = function() {
   return this.votes;
 };
 
-// Static method to get arguments by debate
 argumentSchema.statics.getByDebate = function(debateId, side = null, sortBy = 'votes') {
   let query = { debate: debateId, status: 'active' };
   if (side) {
@@ -168,7 +156,6 @@ argumentSchema.statics.getByDebate = function(debateId, side = null, sortBy = 'v
     .populate('voters.user', 'username');
 };
 
-// Static method to get top arguments
 argumentSchema.statics.getTopArguments = function(limit = 10) {
   return this.find({ status: 'active' })
     .sort({ votes: -1 })
@@ -176,8 +163,7 @@ argumentSchema.statics.getTopArguments = function(limit = 10) {
     .populate('author', 'username avatar')
     .populate('debate', 'title');
 };
-
-// Static method to create AI argument
+  
 argumentSchema.statics.createAIArgument = function(debateId, content, side, aiModel = 'openrouter') {
   return this.create({
     content,

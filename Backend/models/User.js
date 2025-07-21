@@ -66,12 +66,9 @@ const userSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Index for better query performance
 userSchema.index({ username: 1 });
 userSchema.index({ email: 1 });
-userSchema.index({ 'stats.totalWins': -1 }); // For leaderboard queries
-
-// Pre-save middleware to hash password
+userSchema.index({ 'stats.totalWins': -1 });
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();
   
@@ -84,12 +81,9 @@ userSchema.pre('save', async function(next) {
   }
 });
 
-// Method to compare password
 userSchema.methods.comparePassword = async function(candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
-
-// Method to update stats
 userSchema.methods.updateStats = function() {
   if (this.stats.argumentsSubmitted > 0) {
     this.stats.winRate = (this.stats.totalWins / this.stats.argumentsSubmitted) * 100;
@@ -97,7 +91,6 @@ userSchema.methods.updateStats = function() {
   return this.save();
 };
 
-// Method to get public profile (without sensitive data)
 userSchema.methods.getPublicProfile = function() {
   const userObject = this.toObject();
   delete userObject.password;

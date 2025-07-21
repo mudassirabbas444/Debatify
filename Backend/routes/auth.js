@@ -5,15 +5,12 @@ const { rateLimit } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Rate limiting for auth endpoints
-const authRateLimit = rateLimit(15 * 60 * 1000, 10); // 10 requests per 15 minutes
+const authRateLimit = rateLimit(15 * 60 * 1000, 10);
 
-// Register new user
 router.post('/register', authRateLimit, async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
-    // Validation
     if (!username || !email || !password) {
       return res.status(400).json({
         error: 'Missing required fields',
@@ -28,7 +25,6 @@ router.post('/register', authRateLimit, async (req, res) => {
       });
     }
 
-    // Check if user already exists
     const existingUser = await User.findOne({
       $or: [{ email }, { username }]
     });
@@ -42,7 +38,6 @@ router.post('/register', authRateLimit, async (req, res) => {
       });
     }
 
-    // Create new user
     const user = new User({
       username,
       email,
@@ -51,7 +46,6 @@ router.post('/register', authRateLimit, async (req, res) => {
 
     await user.save();
 
-    // Generate JWT token
     const token = jwt.sign(
       { userId: user._id },
       process.env.JWT_SECRET,
@@ -81,12 +75,10 @@ router.post('/register', authRateLimit, async (req, res) => {
   }
 });
 
-// Login user
 router.post('/login', authRateLimit, async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Validation
     if (!email || !password) {
       return res.status(400).json({
         error: 'Missing credentials',
@@ -94,7 +86,6 @@ router.post('/login', authRateLimit, async (req, res) => {
       });
     }
 
-    // Find user by email
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(401).json({
@@ -103,7 +94,6 @@ router.post('/login', authRateLimit, async (req, res) => {
       });
     }
 
-    // Check if user is active
     if (!user.isActive) {
       return res.status(401).json({
         error: 'Account disabled',
@@ -111,7 +101,6 @@ router.post('/login', authRateLimit, async (req, res) => {
       });
     }
 
-    // Verify password
     const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -120,11 +109,9 @@ router.post('/login', authRateLimit, async (req, res) => {
       });
     }
 
-    // Update last active
     user.lastActive = new Date();
     await user.save();
 
-    // Generate JWT token
     const token = jwt.sign(
       { userId: user._id },
       process.env.JWT_SECRET,
@@ -146,7 +133,6 @@ router.post('/login', authRateLimit, async (req, res) => {
   }
 });
 
-// Get current user profile
 router.get('/me', async (req, res) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -194,7 +180,6 @@ router.get('/me', async (req, res) => {
   }
 });
 
-// Refresh token
 router.post('/refresh', async (req, res) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -217,7 +202,6 @@ router.post('/refresh', async (req, res) => {
       });
     }
 
-    // Generate new token
     const newToken = jwt.sign(
       { userId: user._id },
       process.env.JWT_SECRET,
@@ -250,12 +234,9 @@ router.post('/refresh', async (req, res) => {
     });
   }
 });
-
-// Logout (client-side token removal, but we can track it)
+    
 router.post('/logout', async (req, res) => {
   try {
-    // In a more advanced implementation, you might want to blacklist the token
-    // For now, we'll just return a success response
     res.json({
       message: 'Logout successful'
     });

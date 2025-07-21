@@ -1,18 +1,8 @@
 const axios = require('axios');
-
-// OpenRouter API configuration
 const OPENROUTER_BASE_URL = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1';
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
-// Default model to use
 const DEFAULT_MODEL = 'anthropic/claude-3-haiku';
-
-/**
- * Generate AI arguments for a debate topic
- * @param {string} title - The debate title
- * @param {string} description - The debate description
- * @returns {Promise<{pro: string, con: string}>} - Generated pro and con arguments
- */
 async function generateAIArguments(title, description) {
   try {
     if (!OPENROUTER_API_KEY) {
@@ -22,7 +12,6 @@ async function generateAIArguments(title, description) {
 
     const prompt = generatePrompt(title, description);
     
-    // Generate both pro and con arguments in parallel
     const [proArgument, conArgument] = await Promise.all([
       generateArgument(prompt, 'pro'),
       generateArgument(prompt, 'con')
@@ -37,13 +26,6 @@ async function generateAIArguments(title, description) {
     throw new Error('Failed to generate AI arguments');
   }
 }
-
-/**
- * Generate a prompt for argument generation
- * @param {string} title - The debate title
- * @param {string} description - The debate description
- * @returns {string} - The formatted prompt
- */
 function generatePrompt(title, description) {
   return `You are an expert debater. Given the following debate topic, provide a compelling argument.
 
@@ -60,12 +42,6 @@ Please provide a well-structured argument that is:
 Format your response as a single paragraph without any headers or labels.`;
 }
 
-/**
- * Generate a single argument using the AI model
- * @param {string} prompt - The base prompt
- * @param {string} side - 'pro' or 'con'
- * @returns {Promise<string>} - The generated argument
- */
 async function generateArgument(prompt, side) {
   try {
     const sidePrompt = side === 'pro' 
@@ -97,7 +73,7 @@ async function generateArgument(prompt, side) {
           'HTTP-Referer': 'https://debatify-app.com',
           'X-Title': 'Debatify AI Arguments'
         },
-        timeout: 30000 // 30 second timeout
+        timeout: 30000
       }
     );
 
@@ -111,16 +87,9 @@ async function generateArgument(prompt, side) {
   } catch (error) {
     console.error(`Failed to generate ${side} argument:`, error);
     
-    // Return a fallback argument if AI generation fails
     return generateFallbackArgument(side);
   }
 }
-
-/**
- * Generate a fallback argument when AI generation fails
- * @param {string} side - 'pro' or 'con'
- * @returns {string} - A fallback argument
- */
 function generateFallbackArgument(side) {
   const fallbackArguments = {
     pro: "This position has merit and deserves consideration. While there are valid concerns on both sides, the benefits and positive outcomes associated with this stance make it a compelling choice worth supporting.",
@@ -130,19 +99,11 @@ function generateFallbackArgument(side) {
   return fallbackArguments[side] || fallbackArguments.pro;
 }
 
-/**
- * Generate multiple arguments for a debate topic
- * @param {string} title - The debate title
- * @param {string} description - The debate description
- * @param {number} count - Number of arguments to generate per side
- * @returns {Promise<{pro: string[], con: string[]}>} - Multiple arguments for each side
- */
 async function generateMultipleArguments(title, description, count = 2) {
   try {
     const proArguments = [];
     const conArguments = [];
 
-    // Generate multiple arguments for each side
     for (let i = 0; i < count; i++) {
       const proArg = await generateArgument(generatePrompt(title, description), 'pro');
       const conArg = await generateArgument(generatePrompt(title, description), 'con');
@@ -161,18 +122,10 @@ async function generateMultipleArguments(title, description, count = 2) {
   }
 }
 
-/**
- * Validate AI service configuration
- * @returns {boolean} - Whether the service is properly configured
- */
 function isConfigured() {
   return !!OPENROUTER_API_KEY;
 }
 
-/**
- * Get available AI models (for future use)
- * @returns {Promise<Array>} - List of available models
- */
 async function getAvailableModels() {
   try {
     if (!OPENROUTER_API_KEY) {
@@ -193,10 +146,6 @@ async function getAvailableModels() {
   }
 }
 
-/**
- * Test AI service connectivity
- * @returns {Promise<boolean>} - Whether the service is working
- */
 async function testConnection() {
   try {
     if (!OPENROUTER_API_KEY) {

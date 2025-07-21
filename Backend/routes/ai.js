@@ -10,7 +10,6 @@ const { authenticateToken } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Test AI service connection
 router.get('/test', async (req, res) => {
   try {
     const isWorking = await testConnection();
@@ -32,7 +31,6 @@ router.get('/test', async (req, res) => {
   }
 });
 
-// Get AI service status
 router.get('/status', async (req, res) => {
   try {
     const configured = isConfigured();
@@ -56,7 +54,6 @@ router.get('/status', async (req, res) => {
   }
 });
 
-// Get available AI models
 router.get('/models', async (req, res) => {
   try {
     const models = await getAvailableModels();
@@ -74,7 +71,6 @@ router.get('/models', async (req, res) => {
   }
 });
 
-// Generate test arguments (for testing purposes)
 router.post('/generate-test', authenticateToken, async (req, res) => {
   try {
     const { title, description } = req.body;
@@ -101,7 +97,6 @@ router.post('/generate-test', authenticateToken, async (req, res) => {
   }
 });
 
-// Generate multiple arguments for a topic
 router.post('/generate-multiple', authenticateToken, async (req, res) => {
   try {
     const { title, description, count = 2 } = req.body;
@@ -134,8 +129,7 @@ router.post('/generate-multiple', authenticateToken, async (req, res) => {
     });
   }
 });
-
-// Get AI configuration info (without sensitive data)
+  
 router.get('/config', async (req, res) => {
   try {
     const configured = isConfigured();

@@ -1,11 +1,10 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-// Middleware to authenticate JWT token
 const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+    const token = authHeader && authHeader.split(' ')[1];
 
     if (!token) {
       return res.status(401).json({ 
@@ -16,7 +15,6 @@ const authenticateToken = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
-    // Check if user still exists and is active
     const user = await User.findById(decoded.userId).select('-password');
     if (!user || !user.isActive) {
       return res.status(401).json({ 
@@ -48,7 +46,6 @@ const authenticateToken = async (req, res, next) => {
   }
 };
 
-// Optional authentication middleware (doesn't fail if no token)
 const optionalAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -64,12 +61,10 @@ const optionalAuth = async (req, res, next) => {
     
     next();
   } catch (error) {
-    // Silently continue without authentication
     next();
   }
 };
 
-// Middleware to check if user is the owner of a resource
 const checkOwnership = (resourceModel, resourceIdField = 'id') => {
   return async (req, res, next) => {
     try {
@@ -102,7 +97,6 @@ const checkOwnership = (resourceModel, resourceIdField = 'id') => {
   };
 };
 
-// Middleware to check if user is admin (for future admin features)
 const requireAdmin = (req, res, next) => {
   if (!req.user.isAdmin) {
     return res.status(403).json({ 
@@ -113,7 +107,6 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-// Rate limiting middleware (basic implementation)
 const rateLimit = (windowMs = 15 * 60 * 1000, maxRequests = 100) => {
   const requests = new Map();
   
@@ -121,8 +114,6 @@ const rateLimit = (windowMs = 15 * 60 * 1000, maxRequests = 100) => {
     const key = req.ip || req.connection.remoteAddress;
     const now = Date.now();
     const windowStart = now - windowMs;
-    
-    // Clean old entries
     if (requests.has(key)) {
       const userRequests = requests.get(key).filter(time => time > windowStart);
       requests.set(key, userRequests);

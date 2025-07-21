@@ -6,13 +6,11 @@ const { authenticateToken, optionalAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Get arguments for a debate
 router.get('/debate/:debateId', optionalAuth, async (req, res) => {
   try {
     const { debateId } = req.params;
     const { side, sortBy = 'votes' } = req.query;
 
-    // Check if debate exists
     const debate = await Debate.findById(debateId);
     if (!debate) {
       return res.status(404).json({
@@ -21,10 +19,8 @@ router.get('/debate/:debateId', optionalAuth, async (req, res) => {
       });
     }
 
-    // Get arguments
     const arguments = await Argument.getByDebate(debateId, side, sortBy);
 
-    // Check if user has voted on any arguments
     let userVotes = {};
     if (req.user) {
       const userVoteData = await Argument.find({ 
@@ -56,12 +52,10 @@ router.get('/debate/:debateId', optionalAuth, async (req, res) => {
   }
 });
 
-// Submit new argument (requires authentication)
 router.post('/', authenticateToken, async (req, res) => {
   try {
     const { debateId, content, side, sources, tags } = req.body;
 
-    // Validation
     if (!debateId || !content || !side) {
       return res.status(400).json({
         error: 'Missing required fields',
@@ -83,7 +77,6 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate exists and is active
     const debate = await Debate.findById(debateId);
     if (!debate) {
       return res.status(404).json({
@@ -99,7 +92,6 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user has already submitted an argument for this debate
     const existingArgument = await Argument.findOne({
       debate: debateId,
       author: req.user._id
@@ -112,7 +104,6 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
-    // Create argument
     const argument = new Argument({
       content,
       debate: debateId,
@@ -126,12 +117,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
     await argument.save();
 
-    // Update user stats
     const user = await User.findById(req.user._id);
     user.stats.argumentsSubmitted += 1;
     await user.save();
 
-    // Populate author info
     await argument.populate('author', 'username avatar');
 
     res.status(201).json({
@@ -147,7 +136,6 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// Get argument by ID
 router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const { id } = req.params;
@@ -164,7 +152,6 @@ router.get('/:id', optionalAuth, async (req, res) => {
       });
     }
 
-    // Check if user has voted
     let hasVoted = false;
     if (req.user) {
       hasVoted = argument.hasUserVoted(req.user._id);
@@ -183,7 +170,6 @@ router.get('/:id', optionalAuth, async (req, res) => {
   }
 });
 
-// Update argument (author only)
 router.put('/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -197,7 +183,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check ownership
     if (argument.author && argument.author.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         error: 'Access denied',
@@ -205,7 +190,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is still active
     const debate = await Debate.findById(argument.debate);
     if (debate.status !== 'active') {
       return res.status(400).json({
@@ -214,7 +198,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Update fields
     const updateData = {};
     if (content !== undefined) {
       if (content.length > 2000) {
@@ -247,7 +230,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// Delete argument (author only)
 router.delete('/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -260,7 +242,6 @@ router.delete('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check ownership
     if (argument.author && argument.author.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         error: 'Access denied',
@@ -268,7 +249,6 @@ router.delete('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is still active
     const debate = await Debate.findById(argument.debate);
     if (debate.status !== 'active') {
       return res.status(400).json({
@@ -279,7 +259,6 @@ router.delete('/:id', authenticateToken, async (req, res) => {
 
     await Argument.findByIdAndDelete(id);
 
-    // Update user stats
     const user = await User.findById(req.user._id);
     user.stats.argumentsSubmitted = Math.max(0, user.stats.argumentsSubmitted - 1);
     await user.save();
@@ -296,7 +275,6 @@ router.delete('/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// Vote on argument
 router.post('/:id/vote', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -317,7 +295,6 @@ router.post('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is still active
     const debate = await Debate.findById(argument.debate);
     if (debate.status !== 'active') {
       return res.status(400).json({
@@ -326,7 +303,6 @@ router.post('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user is voting on their own argument
     if (argument.author && argument.author.toString() === req.user._id.toString()) {
       return res.status(400).json({
         error: 'Cannot vote on own argument',
@@ -334,7 +310,6 @@ router.post('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user has already voted
     const hasVoted = argument.hasUserVoted(req.user._id);
     if (hasVoted) {
       return res.status(409).json({
@@ -343,13 +318,10 @@ router.post('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Add vote
     await argument.addVote(req.user._id);
 
-    // Update debate trending score
     await debate.updateTrendingScore();
 
-    // Refresh argument data
     await argument.populate('author', 'username avatar');
 
     res.json({
@@ -369,7 +341,6 @@ router.post('/:id/vote', authenticateToken, async (req, res) => {
   }
 });
 
-// Remove vote from argument
 router.delete('/:id/vote', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -382,7 +353,6 @@ router.delete('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user has voted
     const hasVoted = argument.hasUserVoted(req.user._id);
     if (!hasVoted) {
       return res.status(400).json({
@@ -391,10 +361,8 @@ router.delete('/:id/vote', authenticateToken, async (req, res) => {
       });
     }
 
-    // Remove vote
     await argument.removeVote(req.user._id);
 
-    // Update debate trending score
     const debate = await Debate.findById(argument.debate);
     await debate.updateTrendingScore();
 
@@ -415,7 +383,6 @@ router.delete('/:id/vote', authenticateToken, async (req, res) => {
   }
 });
 
-// Get top arguments
 router.get('/top', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 10;
@@ -430,8 +397,7 @@ router.get('/top', async (req, res) => {
     });
   }
 });
-
-// Get arguments by user
+      
 router.get('/user/:userId', async (req, res) => {
   try {
     const { userId } = req.params;

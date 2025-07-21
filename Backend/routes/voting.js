@@ -6,7 +6,6 @@ const { authenticateToken } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Vote on an argument
 router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
   try {
     const { argumentId } = req.params;
@@ -19,7 +18,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if argument exists
     const argument = await Argument.findById(argumentId);
     if (!argument) {
       return res.status(404).json({
@@ -28,7 +26,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is still active
     const debate = await Debate.findById(argument.debate);
     if (debate.status !== 'active') {
       return res.status(400).json({
@@ -37,7 +34,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user is voting on their own argument
     if (argument.author && argument.author.toString() === req.user._id.toString()) {
       return res.status(400).json({
         error: 'Cannot vote on own argument',
@@ -45,7 +41,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if user has already voted
     const existingVote = await Vote.hasUserVoted(req.user._id, argumentId);
     if (existingVote) {
       return res.status(409).json({
@@ -54,7 +49,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Create vote record
     const vote = new Vote({
       user: req.user._id,
       argument: argumentId,
@@ -69,7 +63,6 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
 
     await vote.save();
 
-    // Update argument vote count
     if (voteType === 'upvote') {
       argument.votes += 1;
     } else {
@@ -77,11 +70,9 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
     }
     await argument.save();
 
-    // Update debate stats
     debate.stats.totalVotes += 1;
     await debate.save();
 
-    // Update debate trending score
     await debate.updateTrendingScore();
 
     res.json({
@@ -106,12 +97,10 @@ router.post('/argument/:argumentId', authenticateToken, async (req, res) => {
   }
 });
 
-// Remove vote from argument
 router.delete('/argument/:argumentId', authenticateToken, async (req, res) => {
   try {
     const { argumentId } = req.params;
 
-    // Check if argument exists
     const argument = await Argument.findById(argumentId);
     if (!argument) {
       return res.status(404).json({
@@ -120,7 +109,6 @@ router.delete('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Remove vote
     const removedVote = await Vote.removeVote(req.user._id, argumentId);
     if (!removedVote) {
       return res.status(404).json({
@@ -129,12 +117,10 @@ router.delete('/argument/:argumentId', authenticateToken, async (req, res) => {
       });
     }
 
-    // Update debate stats
     const debate = await Debate.findById(argument.debate);
     debate.stats.totalVotes = Math.max(0, debate.stats.totalVotes - 1);
     await debate.save();
 
-    // Update debate trending score
     await debate.updateTrendingScore();
 
     res.json({
@@ -153,12 +139,11 @@ router.delete('/argument/:argumentId', authenticateToken, async (req, res) => {
   }
 });
 
-// Get user's voting history
 router.get('/history', authenticateToken, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 20;
-    const voteType = req.query.voteType; // 'upvote', 'downvote', or undefined for all
+    const voteType = req.query.voteType;
 
     let query = { user: req.user._id };
     if (voteType && ['upvote', 'downvote'].includes(voteType)) {
@@ -194,12 +179,10 @@ router.get('/history', authenticateToken, async (req, res) => {
   }
 });
 
-// Get voting statistics for a debate
 router.get('/debate/:debateId/stats', async (req, res) => {
   try {
     const { debateId } = req.params;
 
-    // Check if debate exists
     const debate = await Debate.findById(debateId);
     if (!debate) {
       return res.status(404).json({
@@ -208,10 +191,8 @@ router.get('/debate/:debateId/stats', async (req, res) => {
       });
     }
 
-    // Get voting statistics
     const votingStats = await Vote.getDebateVotingStats(debateId);
 
-    // Get user's votes for this debate (if authenticated)
     let userVotes = {};
     if (req.user) {
       const userVoteData = await Vote.getUserDebateVotes(req.user._id, debateId);
@@ -235,12 +216,10 @@ router.get('/debate/:debateId/stats', async (req, res) => {
   }
 });
 
-// Get user's votes for a specific debate
 router.get('/debate/:debateId/user-votes', authenticateToken, async (req, res) => {
   try {
     const { debateId } = req.params;
 
-    // Check if debate exists
     const debate = await Debate.findById(debateId);
     if (!debate) {
       return res.status(404).json({
@@ -262,11 +241,10 @@ router.get('/debate/:debateId/user-votes', authenticateToken, async (req, res) =
     });
   }
 });
-
-// Get voting analytics (for admin purposes)
+  
 router.get('/analytics', authenticateToken, async (req, res) => {
   try {
-    const { period = '7d' } = req.query; // 7d, 30d, 90d, all
+    const { period = '7d' } = req.query;
 
     let dateFilter = {};
     if (period !== 'all') {
@@ -276,18 +254,14 @@ router.get('/analytics', authenticateToken, async (req, res) => {
       dateFilter = { createdAt: { $gte: startDate } };
     }
 
-    // Get total votes
     const totalVotes = await Vote.countDocuments(dateFilter);
 
-    // Get votes by type
     const upvotes = await Vote.countDocuments({ ...dateFilter, voteType: 'upvote' });
     const downvotes = await Vote.countDocuments({ ...dateFilter, voteType: 'downvote' });
 
-    // Get votes by side
     const proVotes = await Vote.countDocuments({ ...dateFilter, side: 'pro' });
     const conVotes = await Vote.countDocuments({ ...dateFilter, side: 'con' });
 
-    // Get most active voters
     const topVoters = await Vote.aggregate([
       { $match: dateFilter },
       {
@@ -300,7 +274,6 @@ router.get('/analytics', authenticateToken, async (req, res) => {
       { $limit: 10 }
     ]);
 
-    // Populate user info for top voters
     const User = require('../models/User');
     const topVotersWithInfo = await User.populate(topVoters, {
       path: '_id',
@@ -327,7 +300,6 @@ router.get('/analytics', authenticateToken, async (req, res) => {
   }
 });
 
-// Check if user has voted on an argument
 router.get('/argument/:argumentId/check', authenticateToken, async (req, res) => {
   try {
     const { argumentId } = req.params;

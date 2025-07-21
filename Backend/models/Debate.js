@@ -37,7 +37,7 @@ const debateSchema = new mongoose.Schema({
     default: false
   },
   autoCloseDuration: {
-    type: Number, // in hours
+    type: Number,
     default: 24
   },
   stats: {
@@ -89,7 +89,6 @@ const debateSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes for better query performance
 debateSchema.index({ status: 1, createdAt: -1 });
 debateSchema.index({ category: 1, status: 1 });
 debateSchema.index({ creator: 1 });
@@ -97,7 +96,6 @@ debateSchema.index({ 'stats.totalVotes': -1 });
 debateSchema.index({ trendingScore: -1 });
 debateSchema.index({ title: 'text', description: 'text' });
 
-// Pre-save middleware to set auto-close date
 debateSchema.pre('save', function(next) {
   if (this.isNew && this.autoClose && !this.closingDate) {
     this.closingDate = new Date(Date.now() + (this.autoCloseDuration * 60 * 60 * 1000));
@@ -105,7 +103,6 @@ debateSchema.pre('save', function(next) {
   next();
 });
 
-// Method to update trending score
 debateSchema.methods.updateTrendingScore = function() {
   const timeWeight = Math.exp(-0.1 * (Date.now() - this.createdAt.getTime()) / (1000 * 60 * 60)); // Decay over hours
   this.trendingScore = (this.stats.totalVotes * 0.6 + this.stats.totalArguments * 0.3 + this.stats.views * 0.1) * timeWeight;
@@ -113,18 +110,15 @@ debateSchema.methods.updateTrendingScore = function() {
   return this.save();
 };
 
-// Method to close debate
 debateSchema.methods.closeDebate = function() {
   this.status = 'closed';
   this.closingDate = new Date();
   return this.save();
 };
 
-// Method to determine winner
 debateSchema.methods.determineWinner = async function() {
   const Argument = mongoose.model('Argument');
   
-  // Get the argument with highest votes
   const topArgument = await Argument.findOne({ 
     debate: this._id 
   }).sort({ votes: -1 });
@@ -133,7 +127,6 @@ debateSchema.methods.determineWinner = async function() {
     this.winningArgument = topArgument._id;
     this.winningSide = topArgument.side;
     
-    // Update user stats
     if (topArgument.author) {
       const User = mongoose.model('User');
       const user = await User.findById(topArgument.author);
@@ -147,7 +140,6 @@ debateSchema.methods.determineWinner = async function() {
   return this.save();
 };
 
-// Static method to get trending debates
 debateSchema.statics.getTrending = function(limit = 10) {
   return this.find({ status: 'active' })
     .sort({ trendingScore: -1 })
@@ -156,7 +148,6 @@ debateSchema.statics.getTrending = function(limit = 10) {
     .populate('winningArgument', 'content side votes');
 };
 
-// Static method to get debates by category
 debateSchema.statics.getByCategory = function(category, page = 1, limit = 20) {
   const skip = (page - 1) * limit;
   return this.find({ category, status: 'active' })

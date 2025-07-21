@@ -7,14 +7,13 @@ const { generateAIArguments } = require('../services/aiService');
 
 const router = express.Router();
 
-// Get all debates (public)
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 20;
     const category = req.query.category;
     const status = req.query.status || 'active';
-    const sortBy = req.query.sortBy || 'latest'; // latest, trending, popular
+    const sortBy = req.query.sortBy || 'latest';
     const search = req.query.search;
 
     const query = { status };
@@ -51,9 +50,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const total = await Debate.countDocuments(query);
 
-    // Update view count if user is authenticated
     if (req.user) {
-      // Increment view count for debates (could be done asynchronously)
       const debateIds = debates.map(d => d._id);
       await Debate.updateMany(
         { _id: { $in: debateIds } },
@@ -79,7 +76,6 @@ router.get('/', optionalAuth, async (req, res) => {
   }
 });
 
-// Get trending debates
 router.get('/trending', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 10;
@@ -95,7 +91,6 @@ router.get('/trending', async (req, res) => {
   }
 });
 
-// Search debates
 router.get('/search', async (req, res) => {
   try {
     const { q: query, category, sortBy = 'relevance' } = req.query;
@@ -159,7 +154,6 @@ router.get('/search', async (req, res) => {
   }
 });
 
-// Get debate by ID
 router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const { id } = req.params;
@@ -175,14 +169,11 @@ router.get('/:id', optionalAuth, async (req, res) => {
       });
     }
 
-    // Increment view count
     debate.stats.views += 1;
     await debate.save();
 
-    // Get arguments for this debate
     const arguments = await Argument.getByDebate(id);
 
-    // Check if user has voted on any arguments
     let userVotes = {};
     if (req.user) {
       const userVoteData = await Argument.find({ 
@@ -209,12 +200,10 @@ router.get('/:id', optionalAuth, async (req, res) => {
   }
 });
 
-// Create new debate (requires authentication)
 router.post('/', authenticateToken, async (req, res) => {
   try {
     const { title, description, category, tags, autoClose, autoCloseDuration } = req.body;
 
-    // Validation
     if (!title || !description) {
       return res.status(400).json({
         error: 'Missing required fields',
@@ -236,7 +225,6 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
-    // Create debate
     const debate = new Debate({
       title,
       description,
@@ -248,13 +236,9 @@ router.post('/', authenticateToken, async (req, res) => {
     });
 
     await debate.save();
-
-    // Update user stats
     const user = await User.findById(req.user._id);
     user.stats.debatesCreated += 1;
     await user.save();
-
-    // Generate AI arguments
     try {
       const aiArguments = await generateAIArguments(debate.title, debate.description);
       
@@ -267,10 +251,8 @@ router.post('/', authenticateToken, async (req, res) => {
       }
     } catch (aiError) {
       console.error('AI argument generation failed:', aiError);
-      // Continue without AI arguments
     }
 
-    // Populate creator info
     await debate.populate('creator', 'username avatar');
 
     res.status(201).json({
@@ -294,7 +276,6 @@ router.post('/', authenticateToken, async (req, res) => {
   }
 });
 
-// Update debate (creator only)
 router.put('/:id', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -308,7 +289,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check ownership
     if (debate.creator.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         error: 'Access denied',
@@ -316,7 +296,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is still editable
     if (debate.status !== 'active') {
       return res.status(400).json({
         error: 'Debate not editable',
@@ -324,7 +303,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
       });
     }
 
-    // Update fields
     const updateData = {};
     if (title !== undefined) updateData.title = title;
     if (description !== undefined) updateData.description = description;
@@ -350,7 +328,6 @@ router.put('/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// Close debate (creator only)
 router.post('/:id/close', authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -363,7 +340,6 @@ router.post('/:id/close', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check ownership
     if (debate.creator.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         error: 'Access denied',
@@ -371,7 +347,6 @@ router.post('/:id/close', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check if debate is already closed
     if (debate.status !== 'active') {
       return res.status(400).json({
         error: 'Debate already closed',
@@ -379,11 +354,9 @@ router.post('/:id/close', authenticateToken, async (req, res) => {
       });
     }
 
-    // Close debate and determine winner
     await debate.closeDebate();
     await debate.determineWinner();
-
-    // Refresh debate data
+        
     await debate.populate('creator', 'username avatar');
     await debate.populate('winningArgument', 'content side votes author');
 

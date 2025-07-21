@@ -6,7 +6,6 @@ const Vote = require('../models/Vote');
 
 const router = express.Router();
 
-// Get user profile
 router.get('/profile', async (req, res) => {
   try {
     const user = await User.findById(req.user._id).select('-password');
@@ -30,15 +29,12 @@ router.get('/profile', async (req, res) => {
   }
 });
 
-// Update user profile
 router.put('/profile', async (req, res) => {
   try {
     const { username, bio, avatar } = req.body;
     const updateData = {};
 
-    // Only allow updating certain fields
     if (username !== undefined) {
-      // Check if username is already taken
       const existingUser = await User.findOne({ username, _id: { $ne: req.user._id } });
       if (existingUser) {
         return res.status(409).json({
@@ -84,7 +80,6 @@ router.put('/profile', async (req, res) => {
   }
 });
 
-// Get user's debates
 router.get('/debates', async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -117,7 +112,6 @@ router.get('/debates', async (req, res) => {
   }
 });
 
-// Get user's arguments
 router.get('/arguments', async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -150,7 +144,6 @@ router.get('/arguments', async (req, res) => {
   }
 });
 
-// Get user's voting history
 router.get('/voting-history', async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
@@ -178,17 +171,14 @@ router.get('/voting-history', async (req, res) => {
   }
 });
 
-// Get user statistics
 router.get('/stats', async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     
-    // Get additional stats
     const totalArguments = await Argument.countDocuments({ author: req.user._id });
     const totalDebates = await Debate.countDocuments({ creator: req.user._id });
     const totalVotes = await Vote.countDocuments({ user: req.user._id });
     
-    // Get recent activity
     const recentArguments = await Argument.find({ author: req.user._id })
       .sort({ createdAt: -1 })
       .limit(5)
@@ -198,7 +188,6 @@ router.get('/stats', async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(5);
 
-    // Calculate win rate
     const winRate = totalArguments > 0 ? (user.stats.totalWins / totalArguments) * 100 : 0;
 
     res.json({
@@ -223,11 +212,10 @@ router.get('/stats', async (req, res) => {
   }
 });
 
-// Get leaderboard
 router.get('/leaderboard', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 20;
-    const category = req.query.category; // 'wins', 'arguments', 'debates'
+    const category = req.query.category;
 
     let sortCriteria = {};
     switch (category) {
@@ -262,7 +250,6 @@ router.get('/leaderboard', async (req, res) => {
   }
 });
 
-// Get user by username (public profile)
 router.get('/:username', async (req, res) => {
   try {
     const { username } = req.params;
@@ -276,7 +263,6 @@ router.get('/:username', async (req, res) => {
       });
     }
 
-    // Get user's public stats
     const totalArguments = await Argument.countDocuments({ author: user._id });
     const totalDebates = await Debate.countDocuments({ creator: user._id });
     const winRate = totalArguments > 0 ? (user.stats.totalWins / totalArguments) * 100 : 0;
@@ -301,7 +287,6 @@ router.get('/:username', async (req, res) => {
   }
 });
 
-// Get user's public debates
 router.get('/:username/debates', async (req, res) => {
   try {
     const { username } = req.params;
@@ -342,5 +327,5 @@ router.get('/:username/debates', async (req, res) => {
     });
   }
 });
-
+  
 module.exports = router; 
